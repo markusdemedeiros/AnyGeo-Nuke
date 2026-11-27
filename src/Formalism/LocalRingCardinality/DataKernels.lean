@@ -1,0 +1,176 @@
+module
+public import Formalism.LocalRingCardinality.Params
+public import Formalism.ThetaLiftIndependence.Statement
+import Mathlib.Algebra.Order.Floor.Extended
+import Mathlib.Algebra.Order.Floor.Semifield
+import Mathlib.Algebra.Order.Interval.Basic
+import Mathlib.Analysis.Complex.UpperHalfPlane.Basic
+import Mathlib.Analysis.Normed.Algebra.GelfandRadius
+import Mathlib.Analysis.SpecialFunctions.Bernstein
+import Mathlib.Analysis.SpecialFunctions.Trigonometric.DerivHyp
+import Mathlib.Combinatorics.Enumerative.DyckWord
+import Mathlib.Combinatorics.SimpleGraph.Triangle.Removal
+import Mathlib.Data.NNRat.Floor
+import Mathlib.Data.Nat.Choose.Multinomial
+import Mathlib.Geometry.Euclidean.Volume.Basic
+import Mathlib.NumberTheory.Chebyshev
+import Mathlib.NumberTheory.Height.NumberField
+import Mathlib.NumberTheory.Height.Projectivization
+import Mathlib.NumberTheory.LucasLehmer
+import Mathlib.NumberTheory.SelbergSieve
+import Mathlib.RingTheory.PiTensorProduct
+import Mathlib.RingTheory.Radical.NatInt
+import Mathlib.RingTheory.WittVector.IsPoly
+import Mathlib.Tactic.Echelon.Zsqrtd
+import Mathlib.Tactic.Inclusion.Extension.Core.Core
+import Mathlib.Tactic.Inclusion.Extension.Interval.BinarySplit
+import Mathlib.Tactic.Inclusion.Extension.IntervalDyadicReal.Exp
+import Mathlib.Tactic.Inclusion.Extension.IntervalDyadicReal.Hypotheses
+import Mathlib.Tactic.Inclusion.Extension.IntervalInt.Basic
+import Mathlib.Tactic.Inclusion.Extension.IntervalInt.Hypotheses
+import Mathlib.Tactic.NormNum.Irrational
+import Mathlib.Tactic.NormNum.IsCoprime
+import Mathlib.Tactic.NormNum.IsSquare
+import Mathlib.Tactic.NormNum.LegendreSymbol
+import Mathlib.Tactic.NormNum.ModEq
+import Mathlib.Tactic.NormNum.NatFib
+import Mathlib.Tactic.NormNum.NatLog
+import Mathlib.Tactic.NormNum.NatSqrt
+import Mathlib.Tactic.NormNum.Ordinal
+import Mathlib.Tactic.NormNum.Parity
+import Mathlib.Tactic.NormNum.Prime
+import Mathlib.Tactic.NormNum.RealSqrt
+import Mathlib.Tactic.TypeStar
+import Mathlib.Topology.Sheaves.Init
+@[expose] public section
+namespace Formalism.BasicNotions
+open scoped BigOperators
+def mulFun {Y : Type*} (g : Y → ℂ) : (Y → ℂ) →ₗ[ℂ] (Y → ℂ) where
+  toFun φ := fun y => g y * φ y
+  map_add' φ ψ := by funext y; simp [mul_add]
+  map_smul' c φ := by funext y; simp; ring
+structure ColumnChain (R : Ranks) (ι : Type) [Fintype ι] (hc : ι → HCParam R) where
+
+  cls : ℕ → Type
+  [clsFin : ∀ i, Fintype (cls i)]
+
+  stab : ∀ i, cls i → Type
+  [stabGrp : ∀ i c, Group (stab i c)]
+  [stabFin : ∀ i c, Finite (stab i c)]
+
+  DGam : ℕ
+  DGam_pos : 0 < DGam
+  dvd_DGam : ∀ i, i ≤ R.m → ∀ c, Nat.card (stab i c) ∣ DGam
+
+  Y : ℕ → Type
+
+  de : ∀ i, Y i → ι → ℂ
+  de_ne : ∀ i y τ, de i y τ ≠ 0
+
+  rhoDet : ∀ i, cls i → ℂ
+
+  rhoDet' : ∀ i, cls (i + 1) → ℂ
+
+  rho_norm : ∀ i, i < R.m → ∀ c, ‖rhoDet i c‖ = 1
+  rho'_norm : ∀ i, i < R.m → ∀ c, ‖rhoDet' i c‖ = 1
+
+  unf : ∀ i, cls i → cls (i + 1) → ((Y i → ℂ) →ₗ[ℂ] (Y (i + 1) → ℂ))
+
+  sSharp : ℕ → ι → ℤ
+  sSharp_eq : ∀ (i : ℕ) (h : i < R.m) (τ : ι),
+    (sSharp i τ : ℚ) = sExp' R ((hc τ).e ⟨i, h⟩) (i + 1)
+
+  sDiv : ℕ → ι → ℤ
+  sDiv_eq : ∀ (i : ℕ) (h : i < R.m) (τ : ι),
+    (sDiv i τ : ℚ) = sExp R ((hc τ).e ⟨i, h⟩) (i + 1)
+namespace ColumnChain
+variable {R : Ranks} {ι : Type} [Fintype ι] {hc : ι → HCParam R} (C : ColumnChain R ι hc)
+attribute [instance] ColumnChain.clsFin ColumnChain.stabGrp ColumnChain.stabFin
+noncomputable def wt (i : ℕ) (c : C.cls i) : ℂ := ((Nat.card (C.stab i c) : ℕ) : ℂ)⁻¹
+noncomputable def sharp (i : ℕ) : (C.Y i → ℂ) →ₗ[ℂ] (C.Y i → ℂ) :=
+  mulFun (fun y => ∏ τ, (C.de i y τ) ^ (C.sSharp i τ))
+noncomputable def divDe (i : ℕ) : (C.Y (i + 1) → ℂ) →ₗ[ℂ] (C.Y (i + 1) → ℂ) :=
+  mulFun (fun y' => (∏ τ, (C.de (i + 1) y' τ) ^ (C.sDiv i τ))⁻¹)
+noncomputable def Kmap (i : ℕ) (L : C.cls i) (L' : C.cls (i + 1)) :
+    (C.Y i → ℂ) →ₗ[ℂ] (C.Y (i + 1) → ℂ) :=
+  (C.rhoDet i L * C.rhoDet' i L') • ((C.divDe i).comp ((C.unf i L L').comp (C.sharp i)))
+noncomputable def col (φ : C.cls 0 → C.Y 0 → ℂ) : C.cls R.m → C.Y R.m → ℂ :=
+  Formalism.ThetaLiftIndependence.chainOpM C.wt C.Kmap R.m φ
+end ColumnChain
+namespace ColumnChain
+end ColumnChain
+structure ColumnsAtT (R : Ranks) {ι : Type} [Fintype ι] {hc : ι → HCParam R}
+    (C : ColumnChain R ι hc) where
+
+  T : ℕ
+  T_prime : T.Prime
+
+  vT : Type
+  [vTFin : Fintype vT]
+  card_vT : Fintype.card vT = R.f
+
+  Fv : vT → Type
+  [FvField : ∀ v, Field (Fv v)]
+  [FvFin : ∀ v, Fintype (Fv v)]
+  [FvDec : ∀ v, DecidableEq (Fv v)]
+
+  card_Fv : ∀ v, Fintype.card (Fv v) = T
+
+  psiT : ∀ v, AddChar (Fv v) ℂ
+  psiT_ne : ∀ v, psiT v ≠ 1
+
+  rhoT : ∀ v, (Fv v)ˣ →* ((C.cls 0 → C.Y 0 → ℂ) →ₗ[ℂ] (C.cls 0 → C.Y 0 → ℂ))
+
+  Mu0 : Submodule ℂ (C.cls 0 → C.Y 0 → ℂ)
+  Mu0_fd : FiniteDimensional ℂ Mu0
+  Mu0_stable : ∀ v c, Mu0.map (rhoT v c) ≤ Mu0
+
+  duStar : ℕ
+  duStar_pos : 0 < duStar
+
+  Dstar : ℝ
+  Dstar_pos : 0 < Dstar
+
+  GamP : ℝ
+  one_lt_gammaP : 1 < GamP
+namespace ColumnsAtT
+variable {R : Ranks} {ι : Type} [Fintype ι] {hc : ι → HCParam R} {C : ColumnChain R ι hc}
+  (A : ColumnsAtT R C)
+attribute [instance] ColumnsAtT.vTFin ColumnsAtT.FvField ColumnsAtT.FvFin ColumnsAtT.FvDec
+noncomputable def Nm (v : A.vT) : (C.cls 0 → C.Y 0 → ℂ) →ₗ[ℂ] (C.cls 0 → C.Y 0 → ℂ) :=
+  ∑ c : (A.Fv v)ˣ, A.rhoT v c
+noncomputable def Mram : Submodule ℂ (C.cls 0 → C.Y 0 → ℂ) :=
+  A.Mu0 ⊓ ⨅ v, LinearMap.ker (A.Nm v)
+noncomputable def Xu : ℝ := (A.Dstar / A.duStar) ^ ((1 : ℝ) / (R.f * R.k))
+noncomputable def Tstar : ℝ := A.Xu * A.GamP ^ (-(2 : ℝ) / (R.f * R.k))
+end ColumnsAtT
+structure PeriodMap (R : Ranks) {ι : Type} [Fintype ι] {hc : ι → HCParam R}
+    (C : ColumnChain R ι hc) where
+
+  Mt : Type
+  [MtAcg : AddCommGroup Mt]
+  [MtMod : Module ℂ Mt]
+
+  Wz : Type
+  [WzAcg : AddCommGroup Wz]
+  [WzMod : Module ℂ Wz]
+
+  evz : (C.cls R.m → C.Y R.m → ℂ) →ₗ[ℂ] Wz
+
+  Wrow : Type
+  [WrowAcg : AddCommGroup Wrow]
+  [WrowMod : Module ℂ Wrow]
+
+  lowerMap : Wz →ₗ[ℂ] Wrow
+
+  period : Wrow →ₗ[ℂ] Mt →ₗ[ℂ] ℂ
+namespace PeriodMap
+variable {R : Ranks} {ι : Type} [Fintype ι] {hc : ι → HCParam R} {C : ColumnChain R ι hc}
+  (P : PeriodMap R C)
+attribute [instance] PeriodMap.MtAcg PeriodMap.MtMod PeriodMap.WzAcg PeriodMap.WzMod
+  PeriodMap.WrowAcg PeriodMap.WrowMod
+noncomputable def Ptil (ψ : C.cls R.m → C.Y R.m → ℂ) (F : P.Mt) : ℂ :=
+  P.period (P.lowerMap (P.evz ψ)) F
+noncomputable def PtilCol (φ : C.cls 0 → C.Y 0 → ℂ) (F : P.Mt) : ℂ := P.Ptil (C.col φ) F
+end PeriodMap
+end Formalism.BasicNotions

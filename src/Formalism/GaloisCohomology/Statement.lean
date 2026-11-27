@@ -1,0 +1,100 @@
+module
+public import ReciprocityTheory.Hypotheses.GalCoh
+import Mathlib.Algebra.Order.Floor.Extended
+import Mathlib.Algebra.Order.Floor.Semifield
+import Mathlib.Algebra.Order.Interval.Basic
+import Mathlib.Analysis.Complex.UpperHalfPlane.Basic
+import Mathlib.Analysis.Normed.Algebra.GelfandRadius
+import Mathlib.Analysis.SpecialFunctions.Bernstein
+import Mathlib.Analysis.SpecialFunctions.Gamma.Basic
+import Mathlib.Analysis.SpecialFunctions.Trigonometric.DerivHyp
+import Mathlib.Combinatorics.Enumerative.DyckWord
+import Mathlib.Combinatorics.SimpleGraph.Triangle.Removal
+import Mathlib.Data.NNRat.Floor
+import Mathlib.Data.Nat.Choose.Multinomial
+import Mathlib.Geometry.Euclidean.Volume.Basic
+import Mathlib.NumberTheory.Chebyshev
+import Mathlib.NumberTheory.Height.NumberField
+import Mathlib.NumberTheory.Height.Projectivization
+import Mathlib.NumberTheory.LucasLehmer
+import Mathlib.NumberTheory.SelbergSieve
+import Mathlib.RingTheory.Radical.NatInt
+import Mathlib.Tactic.Echelon.Zsqrtd
+import Mathlib.Tactic.Inclusion.Extension.Core.Core
+import Mathlib.Tactic.Inclusion.Extension.Interval.BinarySplit
+import Mathlib.Tactic.Inclusion.Extension.IntervalDyadicReal.Exp
+import Mathlib.Tactic.Inclusion.Extension.IntervalDyadicReal.Hypotheses
+import Mathlib.Tactic.Inclusion.Extension.IntervalInt.Basic
+import Mathlib.Tactic.Inclusion.Extension.IntervalInt.Hypotheses
+import Mathlib.Tactic.NormNum.Irrational
+import Mathlib.Tactic.NormNum.IsCoprime
+import Mathlib.Tactic.NormNum.IsSquare
+import Mathlib.Tactic.NormNum.LegendreSymbol
+import Mathlib.Tactic.NormNum.ModEq
+import Mathlib.Tactic.NormNum.NatFib
+import Mathlib.Tactic.NormNum.NatLog
+import Mathlib.Tactic.NormNum.NatSqrt
+import Mathlib.Tactic.NormNum.Ordinal
+import Mathlib.Tactic.NormNum.Parity
+import Mathlib.Tactic.NormNum.Prime
+import Mathlib.Tactic.NormNum.RealSqrt
+import Mathlib.Tactic.TypeStar
+import Mathlib.Topology.Sheaves.Init
+@[expose] public section
+noncomputable section
+open NumberField IsDedekindDomain Representation ReciprocityTheory.Gal Formalism.ConjugateSelfDual
+namespace Formalism.GaloisCohomology
+section Coeff
+variable (l : ℕ) [Fact l.Prime]
+abbrev ZlSub : Submodule ℤ_[l] ℚ_[l] := LinearMap.range (Algebra.linearMap ℤ_[l] ℚ_[l])
+def QZ : Type := ℚ_[l] ⧸ ZlSub l
+instance : AddCommGroup (QZ l) := inferInstanceAs (AddCommGroup (ℚ_[l] ⧸ ZlSub l))
+instance : Module ℤ_[l] (QZ l) := inferInstanceAs (Module ℤ_[l] (ℚ_[l] ⧸ ZlSub l))
+instance : TopologicalSpace (QZ l) := ⊥
+instance : DiscreteTopology (QZ l) := ⟨rfl⟩
+instance : IsTopologicalAddGroup (QZ l) where
+  continuous_add := continuous_of_discreteTopology
+  continuous_neg := continuous_of_discreteTopology
+end Coeff
+def scalRep {R : Type*} [CommRing R] {Γ : Type*} [Group Γ] (M : Type*) [AddCommGroup M]
+    [Module R M] (ψ : Γ →* Rˣ) : Representation R Γ M where
+  toFun g := ((ψ g : Rˣ) : R) • LinearMap.id
+  map_one' := by ext; simp
+  map_mul' g h := by
+    ext x
+    simp only [map_mul, Units.val_mul, mul_smul, LinearMap.smul_apply, LinearMap.id_apply,
+      mul_apply_eq_comp, map_smul]
+    exact smul_comm _ _ _
+section Field
+variable {F Ω : Type} [Field F] [NumberField F] [Field Ω] [Algebra F Ω] [IsAlgClosure F Ω]
+  (l : ℕ) [Fact l.Prime]
+variable (F) in
+def Above : Set (HeightOneSpectrum (𝓞 F)) := {v | ((l : ℕ) : 𝓞 F) ∈ v.asIdeal}
+variable (F Ω) in
+structure LData where
+
+  S : Finset (HeightOneSpectrum (𝓞 F))
+  hS : (S : Set (HeightOneSpectrum (𝓞 F))) = Above F l
+
+  A : S → ValuationSubring Ω
+  hA : ∀ v, IsPlaceOver (A v) v.1
+
+  chi : GS Ω (S : Set (HeightOneSpectrum (𝓞 F))) →* ℤ_[l]ˣ
+  hchi : chi.comp (toGS Ω _) = cycZ (F := F) (Ω := Ω) l
+variable {l}
+def qzTw (D : LData F Ω l) (e : ℤ) :
+    Representation ℤ_[l] (GS Ω (D.S : Set (HeightOneSpectrum (𝓞 F)))) (QZ l) :=
+  scalRep (QZ l) (D.chi ^ (-e))
+def Sha (D : LData F Ω l) (e : ℤ) : Submodule ℤ_[l] (H1 (qzTw D e)) :=
+  Sha1 (qzTw D e) (locFam D.S D.A) (continuous_locFam D.S D.A)
+def shaLen (D : LData F Ω l) (e : ℤ) : ℕ∞ := Module.length ℤ_[l] (Sha D e)
+end Field
+section Sel
+variable {F Ω : Type} [Field F] [NumberField F] [Field Ω] [Algebra F Ω]
+  {R : Type} [CommRing R] {M : Type} [AddCommGroup M] [Module R M] [TopologicalSpace M]
+  [IsTopologicalAddGroup M] [ContinuousConstSMul R M]
+variable (F Ω) in
+abbrev Places : Type :=
+  {A : HeightOneSpectrum (𝓞 F) → ValuationSubring Ω // ∀ v, IsPlaceOver (A v) v}
+end Sel
+end Formalism.GaloisCohomology

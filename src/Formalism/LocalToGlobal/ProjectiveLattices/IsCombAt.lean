@@ -1,0 +1,89 @@
+module
+public import ReciprocityTheory.ReductiveGroups.ArithmeticGeometry.ExtensionDescent.ThetaPt
+public import Formalism.LocalToGlobal.ProjectiveLattices.EmbKCoe
+public import Formalism.LocalToGlobal.ProjectiveLattices.AlgebraMapCAt
+import Mathlib.Algebra.Order.Floor.Extended
+import Mathlib.Algebra.Order.Floor.Semifield
+import Mathlib.Algebra.Order.Interval.Basic
+import Mathlib.AlgebraicGeometry.Modules.Sheaf
+import Mathlib.Analysis.Complex.UpperHalfPlane.Basic
+import Mathlib.Analysis.Normed.Algebra.GelfandRadius
+import Mathlib.Analysis.SpecialFunctions.Bernstein
+import Mathlib.Analysis.SpecialFunctions.Trigonometric.DerivHyp
+import Mathlib.Combinatorics.Enumerative.DyckWord
+import Mathlib.Combinatorics.SimpleGraph.Triangle.Removal
+import Mathlib.Data.NNRat.Floor
+import Mathlib.Data.Nat.Choose.Multinomial
+import Mathlib.Geometry.Euclidean.Volume.Basic
+import Mathlib.NumberTheory.Chebyshev
+import Mathlib.NumberTheory.Height.NumberField
+import Mathlib.NumberTheory.Height.Projectivization
+import Mathlib.NumberTheory.LucasLehmer
+import Mathlib.NumberTheory.SelbergSieve
+import Mathlib.RingTheory.Radical.NatInt
+import Mathlib.RingTheory.WittVector.IsPoly
+import Mathlib.Tactic.Echelon.Zsqrtd
+import Mathlib.Tactic.Inclusion.Extension.Core.Core
+import Mathlib.Tactic.Inclusion.Extension.Interval.BinarySplit
+import Mathlib.Tactic.Inclusion.Extension.IntervalDyadicReal.Exp
+import Mathlib.Tactic.Inclusion.Extension.IntervalDyadicReal.Hypotheses
+import Mathlib.Tactic.Inclusion.Extension.IntervalInt.Basic
+import Mathlib.Tactic.Inclusion.Extension.IntervalInt.Hypotheses
+import Mathlib.Tactic.NormNum.Irrational
+import Mathlib.Tactic.NormNum.IsCoprime
+import Mathlib.Tactic.NormNum.IsSquare
+import Mathlib.Tactic.NormNum.LegendreSymbol
+import Mathlib.Tactic.NormNum.ModEq
+import Mathlib.Tactic.NormNum.NatFib
+import Mathlib.Tactic.NormNum.NatLog
+import Mathlib.Tactic.NormNum.NatSqrt
+import Mathlib.Tactic.NormNum.Ordinal
+import Mathlib.Tactic.NormNum.Parity
+import Mathlib.Tactic.NormNum.Prime
+import Mathlib.Tactic.NormNum.RealSqrt
+import Mathlib.Tactic.Polynomial.Basic
+import Mathlib.Tactic.ReduceModChar
+@[expose] public section
+noncomputable section
+namespace Formalism.L2.Pj
+open AlgebraicGeometry CategoryTheory Limits MonoidalCategory CartesianMonoidalCategory MonObj NumberField
+open ReciprocityTheory.ChartRestriction.G.Semi ReciprocityTheory.ChartRestriction.G.Geo.Tor
+variable {E : Type} [Field E] [NumberField E] [IsCMField E] {H : Host E} {Dw : Datum H} {l : Level H}
+section Dual
+variable {S T : Type} [CommRing S] [CommRing T]
+def toΓ (S : Type) [CommRing S] : S →+* Γ(Sp S, ⊤) := (Scheme.ΓSpecIso (CommRingCat.of S)).inv.hom
+end Dual
+variable (Xo : Moduli Dw l) (c : Coeff l)
+def sOf (S : Type) [CommRing S] [Algebra c.F S] : Sp S ⟶ Sp (KA l) :=
+  spMap ((algebraMap c.F S).comp (IntermediateField.inclusion c.le).toRingHom)
+variable {Xo c}
+abbrev tEps {S : Type} [CommRing S] (x : Sp S ⟶ Xo.X) : Over Xo.X :=
+  Over.mk (spMap (algebraMap S (DualNumber S)) ≫ x)
+def IsTanAt {S : Type} [CommRing S] (x : Sp S ⟶ Xo.X) (v : Sp (DualNumber S) ⟶ Xo.univ.t.G.left) : Prop :=
+  v ≫ Xo.univ.t.G.hom = spMap (algebraMap S (DualNumber S)) ≫ x ∧
+    spMap (TrivSqZeroExt.fstHom S S S).toRingHom ≫ v = (1 : Over.mk x ⟶ Xo.univ.t.G).left
+variable (c) in
+def IsEigAt {S : Type} [CommRing S] [Algebra c.F S] (τ : E →+* ℂ)
+    (v : Sp (DualNumber S) ⟶ Xo.univ.t.G.left) : Prop :=
+  ∀ a : 𝓞 E, v ≫ (Xo.univ.t.act.act a).left = spMap (epsMul (algebraMap c.F S (embK c τ a))) ≫ v
+def IsCombAt {S : Type} [CommRing S] (x : Sp S ⟶ Xo.X) {m : ℕ} (v : Fin m → (Sp (DualNumber S) ⟶ Xo.univ.t.G.left))
+    (cf : Fin m → S) (w : Sp (DualNumber S) ⟶ Xo.univ.t.G.left) : Prop :=
+  ∃ u : Fin m → (tEps x ⟶ Xo.univ.t.G), (∀ i, (u i).left = spMap (epsMul (cf i)) ≫ v i) ∧
+    ((List.ofFn u).prod).left = w
+abbrev Gx {S : Type} [CommRing S] (x : Sp S ⟶ Xo.X) : Scheme.{0} := (Over.mk x ⊗ Xo.univ.t.G).left
+abbrev PPx {S : Type} [CommRing S] (x : Sp S ⟶ Xo.X) : LB (Gx x) :=
+  ReciprocityTheory.ChartRestriction.G.Out.LPow Xo.univ.t.G Xo.univ.t.PP.L 1 (Over.mk x)
+def scal {S : Type} [CommRing S] (x : Sp S ⟶ Xo.X) (a : S) (i : (PPx x).ι) :
+    Γ(Gx x, (PPx x).U i) :=
+  ReciprocityTheory.ChartRestriction.G.Out.liftFun Xo.univ.t.G ((PPx x).U i) (T := Over.mk x) (toΓ S a)
+variable (Xo c)
+structure FrPt (S : Type) [CommRing S] [Algebra c.F S] : Type where
+  x : Sp S ⟶ Xo.X
+  x_over : x ≫ Xo.s = sOf c S
+  u : ∀ τ : E →+* ℂ, Fin (Dw.mult τ) → (Sp (DualNumber S) ⟶ Xo.univ.t.G.left)
+  tan : ∀ τ i, IsTanAt x (u τ i)
+  eig : ∀ τ i, IsEigAt c τ (u τ i)
+  basis : ∀ τ w, IsTanAt x w → IsEigAt c τ w → ∃! a : Fin (Dw.mult τ) → S, IsCombAt x (u τ) a w
+  s : LB.Sec (PPx x)
+  gen : ∀ s' : LB.Sec (PPx x), ∃! a : S, ∀ i, s'.f i = scal x a i * s.f i
+end Formalism.L2.Pj

@@ -1,0 +1,119 @@
+module
+public import ReciprocityTheory.ReductiveGroups.ArithmeticGeometry.SemiabelianSchemes.CubicalStructures.CubeSymmetricSwapFirst
+import Mathlib.Algebra.Order.Floor.Extended
+import Mathlib.Algebra.Order.Floor.Semifield
+import Mathlib.Algebra.Order.Interval.Basic
+import Mathlib.AlgebraicGeometry.Modules.Sheaf
+import Mathlib.Analysis.Complex.UpperHalfPlane.Basic
+import Mathlib.Analysis.Normed.Algebra.GelfandRadius
+import Mathlib.Analysis.SpecialFunctions.Bernstein
+import Mathlib.Analysis.SpecialFunctions.Gamma.Basic
+import Mathlib.Analysis.SpecialFunctions.Trigonometric.DerivHyp
+import Mathlib.Combinatorics.Enumerative.DyckWord
+import Mathlib.Combinatorics.SimpleGraph.Triangle.Removal
+import Mathlib.Data.NNRat.Floor
+import Mathlib.Data.Nat.Choose.Multinomial
+import Mathlib.Geometry.Euclidean.Volume.Basic
+import Mathlib.NumberTheory.Chebyshev
+import Mathlib.NumberTheory.Height.NumberField
+import Mathlib.NumberTheory.Height.Projectivization
+import Mathlib.NumberTheory.LucasLehmer
+import Mathlib.NumberTheory.SelbergSieve
+import Mathlib.RingTheory.Radical.NatInt
+import Mathlib.Tactic.Echelon.Zsqrtd
+import Mathlib.Tactic.Inclusion.Extension.Core.Core
+import Mathlib.Tactic.Inclusion.Extension.Interval.BinarySplit
+import Mathlib.Tactic.Inclusion.Extension.IntervalDyadicReal.Exp
+import Mathlib.Tactic.Inclusion.Extension.IntervalDyadicReal.Hypotheses
+import Mathlib.Tactic.Inclusion.Extension.IntervalInt.Basic
+import Mathlib.Tactic.Inclusion.Extension.IntervalInt.Hypotheses
+import Mathlib.Tactic.Lemma
+import Mathlib.Tactic.NormNum.Irrational
+import Mathlib.Tactic.NormNum.IsCoprime
+import Mathlib.Tactic.NormNum.IsSquare
+import Mathlib.Tactic.NormNum.LegendreSymbol
+import Mathlib.Tactic.NormNum.ModEq
+import Mathlib.Tactic.NormNum.NatFib
+import Mathlib.Tactic.NormNum.NatLog
+import Mathlib.Tactic.NormNum.NatSqrt
+import Mathlib.Tactic.NormNum.Ordinal
+import Mathlib.Tactic.NormNum.Parity
+import Mathlib.Tactic.NormNum.Prime
+import Mathlib.Tactic.NormNum.RealSqrt
+@[expose] public section
+namespace ReciprocityTheory.ChartRestriction.G.Semi
+noncomputable section
+open CategoryTheory Limits AlgebraicGeometry TopologicalSpace Opposite
+universe u
+namespace LB
+variable {X Y : Scheme.{u}}
+def linCombIso {L M : LB X} {K : Type u} [Fintype K] (w : Iso L M) (φ : K → (Y ⟶ X))
+    (ε : K → ℤ) : Iso (LinComb L φ ε) (LinComb M φ ε) where
+  s := fun p => ∏ k, (res (le_inf (inf_le_left.trans (wchart_le M φ p.1 k))
+      (inf_le_right.trans (wchart_le L φ p.2 k)) :
+        wchart M φ p.1 ⊓ wchart L φ p.2 ≤ φ k ⁻¹ᵁ (M.U (p.1 k) ⊓ L.U (p.2 k)))
+      (pullU (φ k) _ (w.s (p.1 k, p.2 k)))) ^ (ε k)
+def Gen.Maps {A B : LB X} (w : Iso A B) (a : Gen A) (b : Gen B) : Prop :=
+  ∀ p : B.ι × A.ι, res (inf_le_left : B.U p.1 ⊓ A.U p.2 ≤ B.U p.1) (b.s p.1) =
+    @id (Γ(X, B.U p.1 ⊓ A.U p.2)ˣ) (w.s p) * res (inf_le_right : B.U p.1 ⊓ A.U p.2 ≤ A.U p.2) (a.s p.2)
+end LB
+section Group
+open MonoidalCategory CartesianMonoidalCategory MonObj
+attribute [local instance] Over.cartesianMonoidalCategory
+structure CubeMap {S S' : Scheme.{u}} (G' : Over S') (G : Over S) [GrpObj G'] [IsCommMonObj G']
+    [GrpObj G] [IsCommMonObj G] where
+  F : G'.left ⟶ G.left
+  F3 : (G3 G').left ⟶ (G3 G).left
+  e : (𝟙_ (Over S')).left ⟶ (𝟙_ (Over S)).left
+  e_comm : eSec G' ≫ F = e ≫ eSec G
+  psum_comm : ∀ I : Finset (Fin 3), (psum G' (x3 G') I).left ≫ F = F3 ≫ (psum G (x3 G) I).left
+variable {S S' : Scheme.{u}} {G' : Over S'} {G : Over S} [GrpObj G'] [IsCommMonObj G']
+  [GrpObj G] [IsCommMonObj G]
+lemma rigPull_le (F : G'.left ⟶ G.left) (e : (𝟙_ (Over S')).left ⟶ (𝟙_ (Over S)).left)
+    (he : eSec G' ≫ F = e ≫ eSec G) (L : LB G.left)
+    (j : PUnit.{u+1} → PUnit.{u+1} → L.ι) :
+    LB.wchart (L.pull F) (fun _ : PUnit.{u+1} => eSec G') j ≤
+      e ⁻¹ᵁ LB.wchart L (fun _ : PUnit.{u+1} => eSec G) (fun _ => j ⟨⟩ ⟨⟩) := by
+  intro x hx
+  have h0 : (eSec G').base x ∈ (L.pull F).U (j ⟨⟩) := Set.mem_iInter.1 hx ⟨⟩
+  have h1 : x ∈ (eSec G' ≫ F) ⁻¹ᵁ L.U (j ⟨⟩ ⟨⟩) := Set.mem_iInter.1 h0 ⟨⟩
+  rw [he] at h1
+  exact Set.mem_iInter.2 fun _ => h1
+def rigPullOf (F : G'.left ⟶ G.left) (e : (𝟙_ (Over S')).left ⟶ (𝟙_ (Over S)).left)
+    (he : eSec G' ≫ F = e ≫ eSec G) (L : LB G.left) (r : LB.Gen (L.pull (eSec G))) :
+    LB.Gen ((L.pull F).pull (eSec G')) where
+  s := fun j => res (rigPull_le F e he L j) (pullU e _ (r.s (fun _ => j ⟨⟩ ⟨⟩)))
+namespace CubeMap
+lemma theta_le (m : CubeMap G' G) (L : LB G.left) (j : thK.{u} → PUnit.{u+1} → L.ι) :
+    LB.wchart (L.pull m.F) (thφ G' (x3 G')) j ≤
+      m.F3 ⁻¹ᵁ LB.wchart L (thφ G (x3 G)) (fun I => j I ⟨⟩) := by
+  intro x hx
+  refine Set.mem_iInter.2 fun I => ?_
+  have h0 : (thφ G' (x3 G') I).base x ∈ (L.pull m.F).U (j I) := Set.mem_iInter.1 hx I
+  have h1 : x ∈ ((psum G' (x3 G') I.down).left ≫ m.F) ⁻¹ᵁ L.U (j I ⟨⟩) :=
+    Set.mem_iInter.1 h0 ⟨⟩
+  rw [m.psum_comm I.down] at h1
+  exact h1
+def rigPull (m : CubeMap G' G) (L : LB G.left) (r : LB.Gen (L.pull (eSec G))) :
+    LB.Gen ((L.pull m.F).pull (eSec G')) :=
+  rigPullOf m.F m.e m.e_comm L r
+def thetaPull (m : CubeMap G' G) (L : LB G.left) (t : LB.Gen (Theta G L)) :
+    LB.Gen (Theta G' (L.pull m.F)) where
+  s := fun j => res (m.theta_le L j) (pullU m.F3 _ (t.s (fun I => j I ⟨⟩)))
+def IsPullCubical (m : CubeMap G' G) {L' : RigLB G'} (c' : CubicalStr G' L') {L : RigLB G}
+    (c : CubicalStr G L) : Prop :=
+  ∃ w : LB.Iso L'.L (L.L.pull m.F), w.IsGen ∧
+    LB.Gen.Maps (LB.linCombIso w (K := PUnit.{u+1}) (fun _ => eSec G') (fun _ => 1)) L'.rig
+      (m.rigPull L.L L.rig) ∧
+    LB.Gen.Maps (LB.linCombIso w (thφ G' (x3 G')) thε) c'.t (m.thetaPull L.L c.t)
+end CubeMap
+def RigLB.IsSymmetric (L : RigLB G) : Prop :=
+  ∃ he : eSec G ≫ (GrpObj.inv (X := G)).left = 𝟙 _ ≫ eSec G,
+  ∃ w : LB.Iso L.L (L.L.pull (GrpObj.inv (X := G)).left), w.IsGen ∧
+    LB.Gen.Maps (LB.linCombIso w (K := PUnit.{u+1}) (fun _ => eSec G) (fun _ => 1)) L.rig
+      (rigPullOf (GrpObj.inv (X := G)).left (𝟙 _) he L.L L.rig)
+section OfHom
+end OfHom
+end Group
+end
+end ReciprocityTheory.ChartRestriction.G.Semi
